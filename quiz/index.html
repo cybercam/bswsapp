@@ -69,6 +69,7 @@ td.rk { color: var(--text-muted); width: 44px; }
 tr.top3 td.rk { color: var(--gold); font-weight: 700; }
 td.nm { color: var(--cream); font-weight: 600; }
 tr.prize td { background: rgba(245,200,66,0.07); }
+td.up { color: #7BD88F; font-weight: 600; } td.down { color: #F28B82; font-weight: 600; } td.same { color: var(--text-muted); }
 .note { font-family: var(--font-ui); font-size: 13px; color: var(--text-secondary); background: var(--bg-row); border-radius: 12px; padding: 12px 14px; }
 .note code { color: var(--gold); font-weight: 700; }
 .cta { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -108,7 +109,8 @@ footer { font-family: var(--font-ui); font-size: 12px; color: var(--text-muted);
   <section>
     <h2 id="topTitle">Top 10 this month</h2>
     <p class="sub" id="topSub"></p>
-    <div class="tablebox"><table><thead><tr><th>#</th><th>Player</th><th>Points</th><th>Answers</th><th>Right %</th></tr></thead><tbody id="top"></tbody></table></div>
+    <p class="note" id="corrNote" hidden></p>
+    <div class="tablebox"><table><thead><tr><th>#</th><th>Player</th><th>Points</th><th class="chgcol">Change</th><th>Answers</th><th>Right %</th></tr></thead><tbody id="top"></tbody></table></div>
   </section>
 
   <section id="daySec" hidden>
@@ -119,7 +121,7 @@ footer { font-family: var(--font-ui); font-size: 12px; color: var(--text-muted);
   <section>
     <h2>Everyone else</h2>
     <p class="note">To keep players' YouTube handles private, only the top 10 are shown in full. Find your row by your rank and points. Type <code>!score</code> in the live chat to see your exact points and rank on screen.</p>
-    <div class="tablebox"><table><thead><tr><th>#</th><th>Player</th><th>Points</th><th>Answers</th><th>Right %</th><th>Days</th></tr></thead><tbody id="rest"></tbody></table></div>
+    <div class="tablebox"><table><thead><tr><th>#</th><th>Player</th><th>Points</th><th class="chgcol">Change</th><th>Answers</th><th>Right %</th><th>Days</th></tr></thead><tbody id="rest"></tbody></table></div>
   </section>
 
   <div class="cta">
@@ -149,12 +151,15 @@ footer { font-family: var(--font-ui); font-size: 12px; color: var(--text-muted);
   const monthName = (m) => `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
   const PLACE = ['1st prize', '2nd prize', '3rd prize', '3rd prize', '4th prize', '5th prize'];
   const td = (tr, text, cls) => { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; tr.append(c); };
-  function fill(tbody, rows, days) {
+  const sign = (n) => n > 0 ? '+' + fmt(n) : n < 0 ? '−' + fmt(-n) : '–';
+  function fill(tbody, rows, days, chg) {
     tbody.textContent = '';
-    if (!rows.length) { const tr = document.createElement('tr'); td(tr, 'No points yet. Join the next live quiz!', 'empty'); tr.firstChild.colSpan = days ? 6 : 5; tbody.append(tr); return; }
+    if (!rows.length) { const tr = document.createElement('tr'); td(tr, 'No points yet. Join the next live quiz!', 'empty'); tr.firstChild.colSpan = 5 + (days ? 1 : 0) + (chg ? 1 : 0); tbody.append(tr); return; }
     for (const r of rows) {
       const tr = document.createElement('tr'); if (r.rank <= 3) tr.className = 'top3'; if (r.prize) tr.className += ' prize';
-      td(tr, r.rank, 'rk'); td(tr, r.name, 'nm'); td(tr, fmt(r.pts)); td(tr, fmt(r.answers)); td(tr, pct(r)); if (days) td(tr, r.days);
+      td(tr, r.rank, 'rk'); td(tr, r.name, 'nm'); td(tr, fmt(r.pts));
+      if (chg) { const n = r.chg || 0; td(tr, sign(n), n > 0 ? 'up' : n < 0 ? 'down' : 'same'); }
+      td(tr, fmt(r.answers)); td(tr, pct(r)); if (days) td(tr, r.days);
       tbody.append(tr);
     }
   }
@@ -180,8 +185,15 @@ footer { font-family: var(--font-ui); font-size: 12px; color: var(--text-muted);
     const full = d.showFull || 10;
     $('topTitle').textContent = `Top ${Math.min(full, d.players.length) || 10} · ${monthName(d.month)}`;
     $('topSub').textContent = d.final ? 'Final results for the month.' : 'Updated after every show. The month is still running.';
-    fill($('top'), d.players.slice(0, full));
-    fill($('rest'), d.players.slice(full), true);
+    const chg = !!(d.corrections && d.corrections.length);
+    document.querySelectorAll('.chgcol').forEach((th) => { th.hidden = !chg; });
+    $('corrNote').hidden = !chg;
+    if (chg) {
+      const c = new Date(d.corrections[d.corrections.length - 1].date + 'T12:00:00Z');
+      $('corrNote').textContent = `Scores corrected on ${c.getUTCDate()} ${MON[c.getUTCMonth()]} ${c.getUTCFullYear()}. A bug sometimes ignored answers when a question was asked again, and re-marked old answers. It is fixed. "Change" shows the points each player gained (+) or lost (−) in the correction; the points shown already include it.` + (d.players.some((p) => p.prize) ? ' The prize winners and prizes stay as announced.' : '');
+    }
+    fill($('top'), d.players.slice(0, full), false, chg);
+    fill($('rest'), d.players.slice(full), true, chg);
     $('daySec').hidden = !d.today;
     if (d.today) { const dt = new Date(d.today.day + 'T12:00:00Z'); $('dayTitle').textContent = `Latest show day · ${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}`; fill($('day'), d.today.top); }
     $('foot').textContent = d.updated ? `Last updated ${new Date(d.updated).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} IST.` : '';
