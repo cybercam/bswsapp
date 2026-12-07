@@ -80,6 +80,23 @@ td.up { color: #7BD88F; font-weight: 600; } td.down { color: #F28B82; font-weigh
 .rules { color: var(--text-secondary); font-size: 15px; }
 .rules ul { padding-left: 20px; display: grid; gap: 4px; }
 .empty { color: var(--text-muted); font-style: italic; }
+.check { background: var(--bg-card); border: 1px solid rgba(245,200,66,0.35); border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
+.check form { display: flex; gap: 8px; flex-wrap: wrap; }
+.check input { flex: 1 1 220px; min-height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-deep); color: var(--cream); font: 600 16px var(--font-ui); padding: 0 14px; }
+.check button { min-height: 48px; border: 0; border-radius: 12px; background: var(--gold); color: var(--bg-deep); font: 700 15px var(--font-ui); padding: 0 20px; cursor: pointer; }
+.show { display: grid; gap: 8px; }
+.show h3 { font-family: var(--font-ui); font-size: 16px; color: var(--cream); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 12px; }
+.show h3 b { color: var(--gold); }
+.qa { background: var(--bg-row); border-radius: 12px; padding: 10px 12px; font-family: var(--font-ui); font-size: 14px; display: grid; gap: 4px; border-left: 4px solid #F28B82; }
+.qa.ok { border-left-color: #7BD88F; }
+.qa .qn { font-size: 12px; color: var(--text-muted); display: flex; justify-content: space-between; gap: 8px; }
+.qa .qn b { font-size: 15px; color: var(--cream); }
+.qa .qn b.pos { color: #7BD88F; } .qa .qn b.neg { color: #F28B82; }
+.qa .qt { font-family: var(--font-te); color: var(--cream); }
+.qa .qe { color: var(--text-secondary); font-size: 13px; }
+.qa .ans { color: var(--text-secondary); }
+.qa .ans strong { color: var(--cream); }
+.qa .why { font-size: 12px; color: var(--text-muted); }
 footer { font-family: var(--font-ui); font-size: 12px; color: var(--text-muted); }
 </style>
 </head>
@@ -122,6 +139,16 @@ footer { font-family: var(--font-ui); font-size: 12px; color: var(--text-muted);
     <h2>Everyone else</h2>
     <p class="note">To keep players' YouTube handles private, only the top 10 are shown in full. Find your row by your rank and points. Type <code>!score</code> in the live chat to see your exact points and rank on screen.</p>
     <div class="tablebox"><table><thead><tr><th>#</th><th>Player</th><th>Points</th><th class="chgcol">Change</th><th>Answers</th><th>Right %</th><th>Days</th></tr></thead><tbody id="rest"></tbody></table></div>
+  </section>
+
+  <section id="mine">
+    <h2>Check my answers</h2>
+    <p class="te">నా జవాబులు, మార్కులు చూడండి</p>
+    <div class="check">
+      <p class="sub">Type your YouTube handle to see every answer the quiz counted for you, question by question, and how each one was scored. Answer sheets start from the shows on 8 December 2026.</p>
+      <form id="checkForm"><label for="handle" hidden>Your YouTube handle</label><input id="handle" placeholder="@yourhandle" autocomplete="off" autocapitalize="off" spellcheck="false" required><button type="submit">Show my answers</button></form>
+      <div id="mineOut" aria-live="polite"></div>
+    </div>
   </section>
 
   <div class="cta">
@@ -200,6 +227,50 @@ footer { font-family: var(--font-ui); font-size: 12px; color: var(--text-muted);
   }
   addEventListener('hashchange', show);
   show();
+
+  // ---- Check my answers: data/p/<first 24 hex of sha256(handle, lower case, no @)>.json + data/shows/<id>.json ----
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const showCache = {};
+  const getShow = (id) => showCache[id] || (showCache[id] = fetch(`data/shows/${id}.json`, { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null));
+  const when = (S) => { const d = new Date(S.started || S.day + 'T12:00:00Z'); return d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
+  const optText = (q, l) => { const o = (q.options || []).find((x) => x.l === l); return o ? `${l}. ${o.t.te || o.t.en}${o.t.te && o.t.en ? ' (' + o.t.en + ')' : ''}` : l; };
+  function why(r, q) {
+    if (!r.ok) return r.minus ? `Wrong on a ⭐ challenge question: −${r.minus}` : 'Wrong answer: 0 points';
+    const p = [`Right: +${r.base ?? q.pts}`];
+    if (r.catchup) p.push(`outside the top 3: +${r.catchup}`);
+    if (r.fast) p.push(`fastest right answer: +${r.fast}`);
+    if (r.late) p.push('(typed before the reveal, reached us just after it)');
+    return p.join(' · ');
+  }
+  $('checkForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const out = $('mineOut'), h = $('handle').value.trim().replace(/^@/, '').toLowerCase();
+    out.textContent = '';
+    if (!h) return;
+    if (!crypto.subtle) { out.append(el('p', 'note', 'Your browser cannot check answers. Please try another browser.')); return; }
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(h)))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+    let P = null;
+    try { const r = await fetch(`data/p/${hash}.json`, { cache: 'no-cache' }); if (r.ok) P = await r.json(); } catch {}
+    if (!P || !(P.shows || []).length) { out.append(el('p', 'note', `No answers found for @${h}. Check the spelling of your handle (it is the @name YouTube shows next to your chat message). Answer sheets start from the shows on 8 December 2026 and update a few minutes after each show.`)); return; }
+    for (const s of P.shows) {
+      const S = await getShow(s.id); if (!S) continue;
+      const box = el('div', 'show'), h3 = el('h3');
+      h3.append(el('span', null, when(S)), el('b', null, `${s.pts} pts · ${s.correct} of ${s.answers} right`));
+      box.append(h3, el('p', 'sub', `You answered ${s.answers} of ${S.questions.length} questions.` + (s.adjust ? ` Includes ${s.adjust > 0 ? '+' : ''}${s.adjust} points given by the host.` : '')));
+      for (const r of s.rows) {
+        const q = S.questions.find((x) => x.n === r.n); if (!q) continue;
+        const c = el('div', 'qa' + (r.ok ? ' ok' : '')), head = el('div', 'qn');
+        head.append(el('span', null, `Q${q.n}${q.pts > 10 ? ' · ' + q.pts + ' pts' : ''}${q.lightning ? ' ⚡' : ''}${q.challenge ? ' ⭐' : ''} · ${q.right} of ${q.answered} got it right`), el('b', r.net > 0 ? 'pos' : r.net < 0 ? 'neg' : '', (r.net > 0 ? '+' : r.net < 0 ? '−' : '') + Math.abs(r.net)));
+        c.append(head);
+        if (q.prompt) { if (q.prompt.te) c.append(el('div', 'qt', q.prompt.te)); if (q.prompt.en) c.append(el('div', 'qe', q.prompt.en)); }
+        const a = el('div', 'ans'); a.append('Your answer: ', el('strong', null, optText(q, r.a)));
+        if (!r.ok) { a.append(' · Right answer: '); a.append(el('strong', null, optText(q, q.answer))); }
+        c.append(a, el('div', 'why', why(r, q)));
+        box.append(c);
+      }
+      out.append(box);
+    }
+  });
 })();
 </script>
 </body>
