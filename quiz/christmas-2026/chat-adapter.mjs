@@ -8,7 +8,7 @@ export function learningBridge({base='http://127.0.0.1:8787',token=process.env.C
    const {channelId,displayName,text,id,publishedAt}=event
    if(!id||!channelId||event.videoId!==videoId||processed.has(id)||typeof text!=='string')return
    const msg=text.trim(),welcome=/^!hi$/i.test(msg)
-   if(!welcome&&!/^[abc123]$/i.test(msg))return
+   if(!welcome&&!/^[abcde12345]$/i.test(msg))return
    const stamp=Date.parse(publishedAt)
    if(!Number.isFinite(stamp)||Date.now()-stamp>20000||stamp>Date.now()+2000)return
    processed.add(id);if(processed.size>5000)processed.delete(processed.values().next().value)

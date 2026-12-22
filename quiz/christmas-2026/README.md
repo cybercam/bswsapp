@@ -3,6 +3,46 @@
 **Server package for a 9:16 Christmas learning feed**  
 December 23–24, 2026 · Asia/Kolkata · Telugu first, English alongside
 
+## Start with a Bible chapter
+
+**On the server** use a checkout of this branch. From `quiz/christmas-2026`, run `npm test` and `npm run build` with Node.js 22 or later. Copy the contents of `dist/` to a private folder on your server and run the commands below from that folder. There are no dependencies to install. The build reads the Telugu and World English Bible chapter pages already in this repository. A partial checkout needs the matching `bible/telugu` and `bible/web` folders for the build. The exported folder bundles its readings and can run independently.
+
+**On a phone or laptop** open the generated BSWS-Chapter-Quiz.html in a browser for self-paced practice. The first visit starts with Matthew 1. Read its 25 verses in Telugu and English, then start all 48 questions. Change chapters using the selector, or return to All chapters for the original topical journey. A participant who previously started a chapter can resume from their first unmastered question or start over. Answering a question correctly once marks it as learned. No account is required.
+
+### Choose one broadcast mode in /host
+
+| Control | What viewers see |
+|---|---|
+| Start this chapter | Selected chapter, every distinct prompt in verse order, recall and recap, then the closing screen |
+| Continuous from here | Same sequence through the remaining books in Bible order, starting immediately. This can run overnight. It ends at the end of the list or the December 24 cutoff, whichever comes first. |
+| **Arm chapter schedule** | Recommended for the two afternoons. Eleven chapters with 347 questions, 22 adaptive recalls and short group discussions. The schedule follows wall time and ignores the selector. |
+| Arm both afternoons in Original journey | Earlier 168-question thematic schedule. Use only if you want that version. |
+
+The scheduled chapter show runs on **December 23 and 24, 2026 from 2:00 to 4:30 pm IST**. Arming mid-session joins the current frame. Use Start this chapter for a fresh reading. Standby cancels any active playback. All automatic chapter modes switch to the closing screen by 4:30 pm IST on December 24. This does not shut down the encoder. The existing manual journey and offline practice remain usable. Keep the server clock synchronized. A restart retains the start time and selected mode. Per-question counts and in-memory recall history reset on restart.
+
+| Dec 23 IST | Chapter | Questions | Dec 24 IST | Chapter | Questions |
+|---|---|---:|---|---|---:|
+| 14:00:00 | Genesis 3 | 5 | 14:00:00 | Luke 1 | 103 |
+| 14:09:41 | Isaiah 7 | 15 | 15:28:29 | Luke 2 | 72 |
+| 14:25:23 | Isaiah 9 | 13 | | | |
+| 14:39:26 | Isaiah 11 | 14 | | | |
+| 14:52:48 | Isaiah 53 | 9 | | | |
+| 15:02:43 | Micah 5 | 12 | | | |
+| 15:14:29 | Malachi 4 | 4 | | | |
+| 15:19:52 | Matthew 1 | 48 | | | |
+| 15:53:21 | Matthew 2 | 52 | | | |
+
+Use **Chapter-Host-TE.md** in the exported folder for the timed Telugu presenter script. The full index is BSWS-Chapter-Index.csv. The separate files Host-Script-TE.md, Run-of-show.md and Verse-Coverage.csv describe the original thematic program.
+
+Each verse appears for 9–25 seconds, followed by the chapter’s quiz. Each question stays up for about 34–42 seconds including its reveal on the two-afternoon schedule. In continuous and single modes it lasts 48 seconds. At every ten-question boundary before another question there is a 16-second discussion. For example, invite a viewer to explain the difference between the visitors in Matthew and the shepherds in Luke. At the end of each chapter, revisit up to two items with the lowest proportion of correct responses. When there is no participation, use verse order. Finish with a 35-second retelling. Set a low-latency stream and direct participants to /live when chat is delayed.
+
+### Question sources and scope
+
+- 168 original journey cards, 84 additional questions in public/extra.json and Additional-84.csv, 72 connections and 149 past show questions. The new questions have references covering a verse or an adjacent pair, three choices and explanations in Telugu and English.
+- The chapter reader groups cards by their first cited chapter. Within a chapter it merges exact English prompt repeats, keeping the first version. A comparison covering all four Gospels stays in Connections. The result is **434 prompts across 42 chapters** from 473 source cards. Some questions deliberately approach a fact from different angles. Selected chapters have only a few Christmas-related questions. Other chapters contain every verse in the question map, including Matthew 1–2, Luke 1–2, John 1, Isaiah 7, 9, 11 and 53, Micah 5 and Malachi 4. The passages outside the birth narratives include context, ministry and later Christian applications.
+- The reader keeps the repository’s original verse numbers. Where Acts 8:37 has no WEB text, it labels the omission instead of renumbering verses. Check local translation and spelling conventions before airing. Historical questions may have four or five choices. Only letters or numbers matching the displayed options are accepted.
+- The quiz code has no channel credentials and no connection to the prize ledger. Use a separate learning video and a human moderator. Review the code and rehearsal procedure below before a real stream.
+
 ## Start on your existing server
 
 Use Node.js 22 or newer, one process, a writable working directory and an HTTPS subdomain dedicated to learning. No npm packages or database are required. From the extracted directory run the following.
@@ -33,7 +73,7 @@ Serve through the app at the origin root. Do not serve the extracted folder as a
 
 Use a dedicated portrait scene on the existing cloud encoder. The opaque stage fills the frame. Leave the existing host microphone and audio mixer active. Hide the regular prize graphics. A browser page does not encode audio or publish RTMP. If your encoder only accepts video, render the browser source in a compatible cloud compositor first. Verify the outgoing picture is portrait on a phone, including the right-side controls and lower captions. Vertical format alone does not guarantee distribution in a platform feed.
 
-## Rehearse and run
+## Rehearse and run the original thematic mode
 
 1. Keep the cash quiz listener off the learning broadcast. Create a separate video ID or route the event before any prize scoring. Supplying zero points inside a cash game is insufficient. Never write to the monthly files or published show logs.
 2. Unlock /host. Pick a question, use Introduce, then Open selected. Answer from a second browser at /live, check that totals change, reveal, then check the answer and reference on /stage. Next question opens immediately. At a chapter boundary use Chapter recap before opening the next one. Standby ends the current round.
@@ -59,7 +99,7 @@ if (message.videoId === process.env.LEARNING_VIDEO_ID) {
 }
 ```
 
-The example assumes both services are on the same server. For a separate listener supply base as the HTTPS origin of the learning room. A standalone letter A–C or digit 1–3 is accepted only for an open round. The bridge ignores wrong-video messages, duplicates and stale events. It accepts !hi to request a welcome. Only the operator can approve a display name for 12 seconds. The queue expires in five minutes. Simple handles only, 1–26 letters, combining marks, digits, dot, underscore or hyphen, with an optional @. For unsuitable or unsupported handles, greet the group or use an approved short name. No raw chat is spoken or put on screen. Joining silently cannot trigger a greeting. Use a human voice for the included script.
+The example assumes both services are on the same server. For a separate listener supply base as the HTTPS origin of the learning room. A standalone letter A–E or digit 1–5 matching the displayed options is accepted only for an open round. The bridge ignores wrong-video messages, duplicates and stale events. It accepts !hi to request a welcome. Only the operator can approve a display name for 12 seconds. The queue expires in five minutes. Simple handles only, 1–26 letters, combining marks, digits, dot, underscore or hyphen, with an optional @. For unsuitable or unsupported handles, greet the group or use an approved short name. No raw chat is spoken or put on screen. Joining silently cannot trigger a greeting. Use a human voice for the included script.
 
 ## Boundaries and recovery
 

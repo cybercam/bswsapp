@@ -65,5 +65,35 @@ try{
    assert.equal(live(t+9000000).phase,d?'finished':'overnight')
  }
  assert.equal(ids.size,168);assert.equal(repeats,36)
+ const readings=await (await fetch(base+'/api/readings')).json()
+ assert.equal(readings['Matthew 1'].verses.length,25)
+ assert.equal(readings['Matthew 1'].items.length,48)
+ const clock=Date.now
+ try{
+   const {afternoons}=await import('./reading.mjs')
+   let now=begin
+   Date.now=()=>now
+   await call('host',{action:'single',chapter:'unknown'},400)
+   const firstVerse=await call('host',{action:'single',chapter:'Matthew 1'})
+   assert.equal(firstVerse.phase,'reading');assert.equal(firstVerse.verse,1)
+   await call('vote',{...vote,round:firstVerse.round},409)
+   await call('host',{action:'chapters',chapter:'Genesis 3'})
+   const frame=afternoons[0].find(f=>f.i!==undefined&&f.i===JSON.parse(readFileSync('public/practice.json')).findIndex(q=>q.id==='bsws-xm-027')+324)
+   assert(frame)
+   now=begin+frame.at*1000
+   const open=await call('state')
+   assert.equal(open.chapter,'Matthew 2')
+   await call('vote',{...vote,round:open.round,answer:'5'})
+   now=open.until
+   const answer=await call('state')
+   assert.deepEqual(answer.tally,[0,0,0,0,1])
+   const short=afternoons[0].find(f=>f.phase==='question'&&f.i<168)
+   now=begin+short.at*1000
+   const on=await call('state')
+   await call('vote',{...vote,round:on.round,answer:'D'},400)
+   now=begin+95400000
+   assert.equal((await call('state')).phase,'finished')
+   await call('host',{action:'marathon',chapter:'Luke 1'},409)
+ }finally{Date.now=clock}
  console.log('Passed: 317 main and archive items, HTTP routes, access, duplicate/late votes, welcome moderation, 168 scheduled opens, 36 recalls, both IST cutoffs.')
 }finally{server.close();rmSync(dir,{recursive:true,force:true})}

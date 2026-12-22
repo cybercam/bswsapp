@@ -1,4 +1,6 @@
 // Run as one process at the root of a dedicated HTTPS origin. No external dependencies.
+import {chapterState,cards,readings,cutoff} from './reading.mjs'
+const compiledReadings=JSON.stringify(readings)
 import http from 'node:http'
 import {readFileSync,writeFileSync,renameSync,existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
@@ -16,7 +18,11 @@ function save(next){
 }
 function live(now){
   let {mode,phase,i,run}=state,openedAt=state.openedAt||0,until=0,review=false,slot=0
-  if(mode==='schedule'){
+  let flow
+  if(['chapters','marathon','single'].includes(mode)){
+    flow=chapterState(state,now)
+    ;({phase,i,until,openedAt=0,review=false}=flow)
+  }else if(mode==='schedule'){
     const t=Math.floor((now-Date.parse('2026-12-23T14:00:00+05:30'))/1000)
     const day=t>=86400?1:0
     const elapsed=t-day*86400
@@ -38,15 +44,15 @@ function live(now){
     }else{phase='recap';remain=1500-second}
     until=remain?Math.floor(now/1000)*1000+remain*1000:0
   }
-  const round=run+'-'+i+(review?'-r':'-q')
-  if(last!==round){last=round;votes.clear();tally=[0,0,0]}
+  const round=flow?.round??(run+'-'+i+(review?'-r':'-q'))
+  if(last!==round){last=round;votes.clear();tally=cards[i].options.map(()=>0)}
   if(greeting&&greeting.until<=now)greeting=null
   for(const [id,x] of queue)if(x.expires<=now)queue.delete(id)
-  return {mode,i,phase,until,openedAt,round,review,now,greeting,total:votes.size,...(phase==='reveal'?{tally}:{})}
+  return {...flow,mode,i,phase,until,openedAt,round,review,now,greeting,total:votes.size,...(phase==='reveal'?{tally}:{})}
 }
 function send(res,x,status=200){res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(x))}
 const routes=new Map(['/','/host','/stage','/live'].map(x=>[x,'index.html']))
-for(const file of ['main.js','styles.css','journey.json','practice.json','connections.json','chapters.json'])routes.set('/'+file,file)
+for(const file of ['main.js','styles.css','journey.json','practice.json','extra.json','connections.json','chapters.json'])routes.set('/'+file,file)
 const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
@@ -54,6 +60,10 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
   const path=req.url.split('?')[0]
   try{
+    if(path==='/api/readings'&&req.method==='GET'){
+      res.setHeader('Content-Type','application/json; charset=utf-8')
+      return res.end(compiledReadings)
+    }
     const file=routes.get(path)
     if(req.method==='GET'&&file){
       res.setHeader('Content-Type',({'js':'text/javascript','html':'text/html','json':'application/json','css':'text/css'})[file.split('.').pop()]+'; charset=utf-8')
@@ -84,11 +94,16 @@ const server=http.createServer(async(req,res)=>{
       if(current.phase!=='open'||body.round!==current.round)return send(res,{error:'Round closed'},409)
       const key=(path==='/api/chat'?'yt:':'web:')+body.player
       const letter=String(body.answer).trim().toUpperCase()
-      if(!validID(body.player)||!(/^[ABC123]$/.test(letter)))return invalid()
+      if(!validID(body.player)||!(/^[ABCDE12345]$/.test(letter)))return invalid()
+      const idx='ABCDE12345'.indexOf(letter)%5
+      if(idx>=tally.length)return invalid()
       if(votes.has(key))return send(res,{error:'First answer saved'},409)
       if(votes.size>=5000)return send(res,{error:'Room full'},429)
-      const idx='ABC123'.indexOf(letter)%3
       votes.set(key,idx);tally[idx]++
+      if(current.chapter&&!current.review){
+        const correct='ABCDE'.indexOf(cards[current.i].answer)
+        state.results[current.i]=tally[correct]/votes.size
+      }
       return send(res,{ok:true})
     }
     const {action,i,name,player}=body
@@ -98,6 +113,11 @@ const server=http.createServer(async(req,res)=>{
       greeting={name,until:now+12000}
     }else if(action==='dismiss')queue.delete(player)
     else if(action==='clear')greeting=null
+    else if(['chapters','marathon','single'].includes(action)){
+      if(!Object.hasOwn(readings,body.chapter))return invalid()
+      if(now>=cutoff)return send(res,{error:'The Christmas learning window has closed.'},409)
+      save({mode:action,chapter:body.chapter,start:now,run:randomUUID(),results:{}})
+    }
     else if(action==='schedule')save({mode:'schedule',run:randomUUID()})
     else if(action==='reveal'){
       if(current.phase!=='open'||current.mode!=='manual'||body.round!==current.round)return send(res,{error:'Round changed'},409)
