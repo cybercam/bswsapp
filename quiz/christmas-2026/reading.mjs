@@ -30,6 +30,11 @@ function build(){
  return groups
 }
 export const readings=existsSync(installed)?JSON.parse(readFileSync(installed,'utf8')):build()
+// The BSI Telugu Bible orders some sentences differently from the English. These verses are shown together
+// so that the two languages say the same thing on screen. The Bible text itself is not changed.
+const together={'Isaiah 9':[[9,10]],'Isaiah 11':[[3,4]],'Matthew 1':[[22,23]],'Matthew 2':[[5,7],[14,15],[17,18],[20,21],[22,23]],
+ 'Luke 1':[[1,4],[14,17],[24,25],[26,27],[47,49],[54,55],[68,72],[73,76],[77,79]],'Luke 2':[[4,5],[13,14],[22,24],[26,27],[30,32],[34,35]]}
+for(const [chapter,spans] of Object.entries(together))readings[chapter].together=spans
 export const order=Object.keys(readings)
 export const plan=[
  ['Genesis 3','Isaiah 7','Isaiah 9','Isaiah 11','Isaiah 53','Micah 5','Malachi 4','Matthew 1','Matthew 2'],

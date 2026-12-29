@@ -6,10 +6,10 @@ const dir=process.argv[2]||'dist'
 mkdirSync(dir,{recursive:true})
 const read=p=>readFileSync(p,'utf8')
 const save=(name,content)=>writeFileSync(join(dir,name),content)
-const panels=['journey','chapters','practice','connections','extra'].map(n=>JSON.parse(read('public/'+n+'.json')))
+const panels=['journey','chapters','practice','connections','extra','memory'].map(n=>JSON.parse(read('public/'+n+'.json')))
 const payload=JSON.stringify([...panels,readings]).replaceAll('</','<\\/')
 const script=read('public/main.js').replace('path=location.pathname',"path='/'")
- .replace(/^const \[bank,chapters,archive,links,extra,readings\]=.*$/m,()=> 'const [bank,chapters,archive,links,extra,readings]='+payload)
+ .replace(/^const \[bank,chapters,archive,links,extra,memory,readings\]=.*$/m,()=> 'const [bank,chapters,archive,links,extra,memory,readings]='+payload)
 
 if(script.includes("map(x=>api('/'"))throw Error('Unable to embed chapter data')
 save('BSWS-Chapter-Quiz.html',read('public/index.html')
@@ -17,10 +17,10 @@ save('BSWS-Chapter-Quiz.html',read('public/index.html')
  .replace(/<nav>.*?<\/nav>/,'<nav>Chapter practice</nav>')
  .replace('<script src="/main.js" type="module"></script>',()=>'<script type="module">'+script+'</script>'))
 save('readings.json',JSON.stringify(readings))
-for(const name of ['journey.json','chapters.json','practice.json','connections.json','extra.json','styles.css','main.js','index.html']){
+for(const name of ['journey.json','chapters.json','practice.json','connections.json','extra.json','memory.json','styles.css','main.js','index.html']){
  mkdirSync(join(dir,'public'),{recursive:true});copyFileSync('public/'+name,join(dir,'public',name))
 }
-for(const name of ['README.md','DeepSeek-BSWS.md','Run-of-show.md','Host-Script-TE.md','server.mjs','test.mjs','reading.mjs','chat-adapter.mjs','package.json','export.mjs','Additional-84.csv','Verse-Coverage.csv','chapter-test.mjs'])copyFileSync(name,join(dir,name))
+for(const name of ['README.md','DeepSeek-BSWS.md','Run-of-show.md','Host-Script-TE.md','server.mjs','test.mjs','reading.mjs','memory.mjs','memory-test.mjs','yt-comments.mjs','stream.mjs','make-music.py','check.mjs','watch.sh','quests.mjs','party.mjs','shoutout.mjs','party-tf.json','party-test.mjs','party-fill.json','party-puzzle.json','party-learn.json','make-lessons.py','accept.json','make-verses.py','chat-adapter.mjs','package.json','export.mjs','Additional-84.csv','Verse-Coverage.csv','chapter-test.mjs'])copyFileSync(name,join(dir,name))
 const quote=x=>'"'+String(x).replaceAll('"','""')+'"'
 let lines=[['Chapter','Order','ID','Verse','Telugu','English','Key','Answer TE','Answer EN','Explanation TE','Explanation EN']]
 for(const c of Object.values(readings))c.items.forEach(({idx,n},i)=>{

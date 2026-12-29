@@ -73,6 +73,47 @@ Serve through the app at the origin root. Do not serve the extracted folder as a
 
 Use a dedicated portrait scene on the existing cloud encoder. The opaque stage fills the frame. Leave the existing host microphone and audio mixer active. Hide the regular prize graphics. A browser page does not encode audio or publish RTMP. If your encoder only accepts video, render the browser source in a compatible cloud compositor first. Verify the outgoing picture is portrait on a phone, including the right-side controls and lower captions. Vertical format alone does not guarantee distribution in a platform feed.
 
+## Full day, 9 am to 9 pm
+
+**Arm full day** in /host (or `stream.mjs`, which arms it) runs December 23 or 24, 2026 by the clock:
+
+| IST | On screen |
+|---|---|
+| 9:00–13:00 | Four teaching hours, five short verses each |
+| 13:00–14:00 | Quiet hour: the morning's 20 verses as turning cards |
+| 14:00–16:30 | That date's chapter quiz |
+| 16:30–18:30 | Two more teaching hours |
+| 18:30–20:00 | Recall of all 30 verses and 48 questions no afternoon uses |
+| 20:00–21:00 | Finale: all 30 cards, then twelve verses typed from memory |
+
+A teaching hour gives each verse six minutes: read, word order (blank words stand below, numbered; viewers type the order, such as 321), flip card, words vanish, missing word, type it, names. Then the five cards both ways, last hour's five, this hour's five typed again, names, the channel's song and a card that invites people to put the phone down.
+
+**Verses.** Edit make-verses.py and run it. It checks every line against the Bible pages and writes public/memory.json. Four cards change only their last syllables, because the Bible joins them to "he said". They are listed under `ends`.
+
+**Typed verses.** yt-comments.mjs reads the public live chat and sends each comment to /api/chat with the time it was typed. memory.mjs compares consonants only, so Telugu script, Telugu in English letters and small spelling mistakes all work. A score of 0.8 with the key word in its place passes, and 0.6 counts as almost. A verse split over several comments is accepted. English is judged against the World English Bible wording, so other translations often fail. The clock on screen ends 12 seconds early because viewers see the picture late. A pass shows that the verse was typed, not that nobody looked at a Bible.
+
+**Christmas score.** Kept in christmas-scores.json, apart from the quiz's monthly scores. Nothing is ever taken away.
+
+| Right answer | Points |
+|---|---|
+| Word order | 10, or 5 after a wrong try |
+| Missing word | 10 |
+| Quiz question | 10 |
+| Verse typed from memory | 30 |
+| Same verse typed again 45 minutes later | 30 more |
+
+Each verse and question pays once. Equal scores rank by who got there first. Viewers type `!score` to see theirs. "Hide this name for good" in /host removes a name.
+
+**Fair play.** The first letter counts. An answer typed in time counts even if it arrives late (up to 12 seconds after the clock). One typed in the first 4 seconds does not, because viewers have not seen the card yet. A name or comment the word filter blocks is ignored and taken off every screen.
+
+**Before going live.** `node check.mjs` lists everything the day needs and ends with READY or NOT READY. Put the live's video ID in ~/.config/bsws/studio-live-id first.
+
+**Verses shown together.** The BSI Telugu Bible orders some sentences differently from the English. The passages listed under `together` in reading.mjs appear as one, so both languages say the same thing. The Bible text is not changed. Only the eleven scheduled chapters were reviewed. In Luke 1:68–79 a phrase can still fall in the neighbouring group.
+
+**Music.** make-music.py builds one 12-hour sound track that follows the timetable: calm instrumentals, with the song only in its breaks. Build it again if the timetable changes.
+
+**Stream.** `node stream.mjs --until 2026-12-24T20:57` runs the studio, comments, screen, music and YouTube output together, and restarts a part that fails. It does not start while another stream is sending. Add `--out test.mkv` for a private rehearsal. It ends at 20:57 to keep the recording under 12 hours.
+
 ## Rehearse and run the original thematic mode
 
 1. Keep the cash quiz listener off the learning broadcast. Create a separate video ID or route the event before any prize scoring. Supplying zero points inside a cash game is insufficient. Never write to the monthly files or published show logs.
